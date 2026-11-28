@@ -129,6 +129,16 @@ locals {
       post_deploy       = "sh /setup-admin.sh"
     }
 
+    "documenso" = {
+      display_name      = "Documenso"
+      description       = "Proof of concept for Self-Hosting Documenso: Replace DocuSign With Your Own Document Signing Platform"
+      port              = "3000"
+      data_path         = "/opt/documenso" # signing certificate survives redeploys
+      database          = "postgres"       # Coolify-managed Postgres; DATABASE_URL is set
+      generated_secrets = ["NEXTAUTH_SECRET", "NEXT_PRIVATE_ENCRYPTION_KEY", "NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY", "ADMIN_PASSWORD"]
+      post_deploy       = "sh /setup-admin.sh"
+    }
+
   }
 }
 
