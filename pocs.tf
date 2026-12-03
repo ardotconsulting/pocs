@@ -139,6 +139,15 @@ locals {
       post_deploy       = "sh /setup-admin.sh"
     }
 
+    "appsmith" = {
+      display_name      = "Appsmith"
+      description       = "Proof of concept for Self-Hosting Appsmith: Build Internal Business Apps Without Retool Subscriptions"
+      port              = "80"
+      data_path         = "/appsmith-stacks" # app definitions, credentials, user accounts survive redeploys
+      generated_secrets = ["ADMIN_PASSWORD"]
+      post_deploy       = "sh /setup-admin.sh"
+    }
+
   }
 }
 
