@@ -378,6 +378,7 @@ resource "github_repository_file" "poc_smoke" {
     secrets     = try(each.value.generated_secrets, [])
     post_deploy = try(each.value.post_deploy, "")
     postgres    = try(each.value.database, null) == "postgres" ? local.postgres_image : ""
+    data_path   = try(each.value.data_path, "")
   })
   commit_message      = "🧪 Smoke test (managed by ardotconsulting/pocs)"
   overwrite_on_create = true
