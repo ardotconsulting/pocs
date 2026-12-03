@@ -57,7 +57,10 @@ and Coolify gets each certificate itself.
 3. Put the app, a `Dockerfile` and a `README.md` linking to the post on a
    **branch** of `poc-<slug>` and open a PR there. Its **smoke** check builds the
    image, starts it, waits for it to answer on the entry's port, and runs
-   `post_deploy` twice if set. When it passes, merge the PR yourself (no review
+   `post_deploy` twice if set. For an entry with `data_path` it also fails if
+   the PR changes a `FROM` line in the `Dockerfile`: the live data on the
+   volume may not survive another base image, so leave that change to Ryan.
+   When it passes, merge the PR yourself (no review
    needed); **the merge deploys it** (a webhook calls Coolify). `main` only takes
    PRs with a passing smoke check, so a broken build never goes live. If a deploy needs
    retrying without a new commit, use the Coolify API:
