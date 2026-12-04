@@ -44,6 +44,11 @@ jobs:
         env:
           BASE_SHA: $${{ github.event.pull_request.base.sha }}
         run: |
+          # Skip on initial Dockerfile creation (no live data on the volume yet)
+          if ! git cat-file -e "$BASE_SHA:Dockerfile" 2>/dev/null; then
+            echo "Dockerfile is new -- no base image to guard. Skipping."
+            exit 0
+          fi
           if git diff "$BASE_SHA" HEAD -- Dockerfile | grep -iE '^[-+][[:space:]]*FROM[[:space:]]'; then
             echo "::error::This PR changes the Dockerfile's base image. Check the new image reads the live data on ${data_path} before bypass-merging."
             exit 1
