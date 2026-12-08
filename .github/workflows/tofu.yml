@@ -99,7 +99,7 @@ jobs:
           permission-repository-hooks: write # the deploy webhook on each poc-* repo
           permission-contents: write # the smoke-test workflow file in each poc-* repo
           permission-workflows: write # ...which is under .github/workflows
-      - uses: aws-actions/configure-aws-credentials@v6.3.0
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ vars.POCS_AWS_ROLE_ARN }}
           aws-region: us-west-2
@@ -163,7 +163,7 @@ jobs:
           permission-repository-hooks: write # the deploy webhook on each poc-* repo
           permission-contents: write # the smoke-test workflow file in each poc-* repo
           permission-workflows: write # ...which is under .github/workflows
-      - uses: aws-actions/configure-aws-credentials@v6.3.0
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ vars.POCS_AWS_ROLE_ARN }}
           aws-region: us-west-2
