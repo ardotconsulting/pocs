@@ -148,6 +148,14 @@ locals {
       post_deploy       = "sh /setup-admin.sh"
     }
 
+    "linkding" = {
+      display_name      = "Linkding"
+      description       = "Proof of concept for Self-Hosting Your Research Stack: Replace Feedly and Pocket with Miniflux and Linkding"
+      port              = "9090"
+      data_path         = "/etc/linkding/data" # SQLite database and bookmarks survive redeploys
+      generated_secrets = ["ADMIN_PASSWORD"]
+    }
+
   }
 }
 
