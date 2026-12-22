@@ -148,6 +148,17 @@ locals {
       post_deploy       = "sh /setup-admin.sh"
     }
 
+    "open-webui" = {
+      display_name = "Open WebUI"
+      description  = "Proof of concept for Self-Hosting Open WebUI: A Private, ChatGPT-Style Assistant for Your Whole Team"
+      port         = "8080"
+      data_path    = "/app/backend/data" # accounts, chats and uploaded documents survive redeploys
+      # The first visitor to sign up becomes admin. Open WebUI can also create the admin
+      # from env vars at startup (WEBUI_ADMIN_EMAIL / WEBUI_ADMIN_PASSWORD, no users yet),
+      # so the admin is claimed automatically and signup is then disabled.
+      generated_secrets = ["WEBUI_ADMIN_PASSWORD", "WEBUI_SECRET_KEY"] # admin password; JWT/session signing key (survives redeploys instead of being regenerated in the data dir)
+    }
+
     "linkding" = {
       display_name      = "Linkding"
       description       = "Proof of concept for Self-Hosting Your Research Stack: Replace Feedly and Pocket with Miniflux and Linkding"
