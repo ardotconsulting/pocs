@@ -100,6 +100,28 @@ with at most a managed Postgres (`database = "postgres"`). Anything that needs
 another database, more containers, another domain or other infrastructure: open
 an issue in this repo for Ryan instead.
 
+### Exceptions Ryan has approved: Redis and a login provider
+
+Two more things can be added to an entry when Ryan approves them on an issue
+(the first is Outline, [issue #75](https://github.com/ardotconsulting/pocs/issues/75)):
+
+- `redis = true` — a Coolify-managed Redis (`redis:7.4-alpine`, internal only,
+  128 MB) next to the app, with `REDIS_URL` set on the app. Outline has no
+  Redis-less mode (`server/env.ts`: `REDIS_URL` is `@IsNotEmpty()`).
+- `oidc = "keycloak"` — a [Keycloak](https://www.keycloak.org/) login provider
+  (one container from a compose file, `quay.io/keycloak/keycloak:26.8.4`, with
+  its own managed Postgres) in the POC's project, at
+  `https://auth.<slug>.poc.ardotconsulting.com`. For an app with no login of
+  its own (Outline). OpenTofu writes the app's OIDC settings (`OIDC_*`) on the
+  app, and imports a realm with the app as a client and a demo user `demo` at
+  Keycloak's first start; `keycloak-init.sh` then sets the demo user's password.
+  The passwords (Keycloak's bootstrap admin, the client secret, the demo user)
+  are generated, like `generated_secrets`; read them in Coolify. The realm is
+  left alone once it exists, so redeploys keep the users.
+
+Both add containers to the lab server (Keycloak about 200 MB of RAM plus its
+Postgres); check there is room before adding an entry that uses them.
+
 ## Applying (Ryan)
 
 CI does it ([`.github/workflows/tofu.yml`](.github/workflows/tofu.yml)):
