@@ -757,7 +757,7 @@ resource "coolify_environment_variable" "poc_oidc_app" {
   for_each = {
     for pair in flatten([
       for k, v in local.poc_oidc_conf : [
-        for item in {
+        for name, value in {
           OIDC_CLIENT_ID     = v.client_id
           OIDC_CLIENT_SECRET = random_password.poc_oidc["${k}/OIDC_CLIENT_SECRET"].result
           OIDC_AUTH_URI      = "${v.issuer_url}/realms/${v.realm}/protocol/openid-connect/auth"
@@ -766,7 +766,7 @@ resource "coolify_environment_variable" "poc_oidc_app" {
           OIDC_LOGOUT_URI    = "${v.issuer_url}/realms/${v.realm}/protocol/openid-connect/logout"
           OIDC_DISPLAY_NAME  = "Sign in with Keycloak"
           OIDC_SCOPES        = "openid profile email"
-        } : { poc = k, name = item.key, value = item.value }
+        } : { poc = k, name = name, value = value }
       ]
     ]) : "${pair.poc}/${pair.name}" => pair
   }
