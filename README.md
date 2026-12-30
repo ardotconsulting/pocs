@@ -121,6 +121,14 @@ Two more things can be added to an entry when Ryan approves them on an issue
 Both add containers to the lab server (Dex about 15 MB of RAM, capped at
 128 MB); check there is room before adding an entry that uses them.
 
+### Memory caps for JVM apps
+
+The lab server has 8 GB and no swap, and a JVM with no cap sizes its heap from
+the whole host. Metabase and Appsmith set `memory` (the container's cap) and
+`java_heap_percent` (the heap's share of it, as `JAVA_TOOL_OPTIONS`; without it
+a capped JVM takes 25%). Changing either redeploys the app. Set both on any new
+Java app.
+
 ## Applying (Ryan)
 
 CI does it ([`.github/workflows/tofu.yml`](.github/workflows/tofu.yml)):
