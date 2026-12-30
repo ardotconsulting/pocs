@@ -10,7 +10,7 @@
 services:
   keycloak:
     image: ${image}
-    command: ["start", "--import-realm", "--optimized"]
+    command: ["start", "--import-realm"] # no --optimized: the stock image is unbuilt, so start runs the build (db, health) itself
     environment:
       - TZ=UTC
       - KC_BOOTSTRAP_ADMIN_USERNAME=${admin_user}
