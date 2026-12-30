@@ -86,10 +86,11 @@ locals {
       data_path         = "/metabase-data"
       generated_secrets = ["ADMIN_PASSWORD"]
       post_deploy       = "sh /setup-admin.sh"
-      # Uncapped, its JVM grew to ~1.6 GB of the 8 GB lab server (pocs#80):
-      # a ~1 GB heap in a 1.5 GB container.
+      # Uncapped, its JVM grew to ~1.6 GB of the 8 GB lab server (pocs#80).
+      # Non-heap takes ~550 MB, so 65% (~1 GB heap) hit the cap and was
+      # OOM-killed (pocs#83); 45% is a ~690 MB heap, ~1.25 GB in all.
       memory            = "1536m"
-      java_heap_percent = 65
+      java_heap_percent = 45
     }
 
     "document-extraction" = {
