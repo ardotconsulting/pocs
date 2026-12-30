@@ -1,0 +1,35 @@
+# Dex as the login provider for a POC whose app has no login of its own
+# (Outline). Managed by OpenTofu (ardotconsulting/pocs, dex.yml.tftpl).
+#
+# One container, no database: the client and the demo user are static config,
+# and storage is in memory (a restart signs people out of Dex, not of the app).
+services:
+  dex:
+    image: ${image}
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    mem_limit: 128m # Keycloak ran away with the lab server's memory (pocs#80)
+    configs:
+      - source: config
+        target: /etc/dex/config.yaml
+configs:
+  config:
+    content: |-
+      issuer: ${issuer_url}
+      storage:
+        type: memory
+      web:
+        http: 0.0.0.0:5556
+      oauth2:
+        skipApprovalScreen: true
+      staticClients:
+        - id: ${client_id}
+          name: ${client_name}
+          secret: ${client_secret}
+          redirectURIs:
+            - ${app_url}/auth/oidc.callback
+      enablePasswordDB: true
+      staticPasswords:
+        - email: ${demo_email}
+          username: ${demo_user}
+          userID: ${user_id}
+          hash: ${demo_hash}

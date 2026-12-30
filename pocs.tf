@@ -15,7 +15,7 @@ locals {
     #   display_name = "Invoice OCR" # optional: Flame tile and Uptime Kuma monitor name
     #   database    = "postgres" # optional: a Coolify-managed Postgres; the app gets DATABASE_URL
     #   redis       = true # optional: a Coolify-managed Redis; the app gets REDIS_URL
-    #   oidc        = "keycloak" # optional: a Keycloak login provider next to the app, at
+    #   oidc        = "dex" # optional: a Dex login provider next to the app, at
     #                             # https://auth.<slug>.poc.ardotconsulting.com; the app gets OIDC_*
     #                             # (for an app with no login of its own, like Outline)
     # }
@@ -172,7 +172,7 @@ locals {
     }
 
     # Outline has no login of its own and needs Redis, so this entry extends the
-    # stack (pocs#75, Ryan: "go with option a"): a managed Redis and a Keycloak
+    # stack (pocs#75, Ryan: "go with option a"): a managed Redis and a Dex
     # login provider next to the app. The demo user's password is generated.
     "outline" = {
       display_name = "Outline"
@@ -181,7 +181,7 @@ locals {
       data_path    = "/var/lib/outline/data" # uploaded files survive redeploys
       database     = "postgres"              # Coolify-managed Postgres; DATABASE_URL is set on the app
       redis        = true                    # Coolify-managed Redis; REDIS_URL is set on the app
-      oidc         = "keycloak"              # Keycloak at auth.outline.poc.ardotconsulting.com; OIDC_* set on the app
+      oidc         = "dex"                   # Dex at auth.outline.poc.ardotconsulting.com; OIDC_* set on the app
       generated_secrets = [
         "SECRET_KEY",   # 64 hex chars exactly (env.ts: @IsHexadecimal + @Length(64)); see secret_lengths
         "UTILS_SECRET", # signs utility tokens
@@ -435,15 +435,14 @@ resource "github_repository_file" "poc_smoke" {
   branch     = "main"
   file       = ".github/workflows/smoke.yml"
   content = templatefile("${path.module}/smoke.yml.tftpl", {
-    port           = each.value.port
-    secrets        = try(each.value.generated_secrets, [])
-    post_deploy    = try(each.value.post_deploy, "")
-    postgres       = try(each.value.database, null) == "postgres" ? local.postgres_image : ""
-    redis          = try(each.value.redis, false)
-    redis_image    = local.redis_image
-    oidc           = try(each.value.oidc, null) == "keycloak"
-    keycloak_image = local.keycloak_image
-    data_path      = try(each.value.data_path, "")
+    port        = each.value.port
+    secrets     = try(each.value.generated_secrets, [])
+    post_deploy = try(each.value.post_deploy, "")
+    postgres    = try(each.value.database, null) == "postgres" ? local.postgres_image : ""
+    redis       = try(each.value.redis, false)
+    redis_image = local.redis_image
+    oidc        = try(each.value.oidc, null) == "dex"
+    data_path   = try(each.value.data_path, "")
   })
   commit_message      = "🧪 Smoke test (managed by ardotconsulting/pocs)"
   overwrite_on_create = true
@@ -639,64 +638,32 @@ resource "coolify_environment_variable" "poc_redis_url" {
 }
 
 
-# A Keycloak login provider for POCs with oidc = "keycloak": one container in the
-# POC's Coolify project (a service from a compose file), at
-# https://auth.<slug>.poc.ardotconsulting.com, next to the app. The realm, its
-# client for the app and a demo user are imported at first start from a file the
-# compose writes (keycloak-realm.json.tftpl); an existing realm is left alone, so
-# redeploys keep the data. The demo user's password is set afterwards by
-# keycloak-init.sh, which OpenTofu runs once the service answers.
+# A Dex login provider for POCs with oidc = "dex": one container in the POC's
+# Coolify project (a service from a compose file), at
+# https://auth.<slug>.poc.ardotconsulting.com, next to the app. Its config
+# (dex.yml.tftpl) holds the app as a client and a demo user; storage is in
+# memory, so there is no database. Replaced Keycloak, which needed ~1 GB with
+# its Postgres and pushed the 8 GB lab server out of memory (pocs#80).
 locals {
-  keycloak_image = "quay.io/keycloak/keycloak:26.8.4"
-  poc_oidc       = { for k, v in local.pocs : k => v if try(v.oidc, null) == "keycloak" }
+  dex_image = "ghcr.io/dexidp/dex:v2.46.1"
+  poc_oidc  = { for k, v in local.pocs : k => v if try(v.oidc, null) == "dex" }
 
   poc_oidc_conf = {
     for k, v in local.poc_oidc : k => {
-      realm      = k
       issuer_url = "https://auth.${k}.poc.ardotconsulting.com"
       app_url    = "https://${k}.poc.ardotconsulting.com"
       client_id  = k
       demo_user  = "demo"
-      demo_email = "demo@ardotconsulting.com"
-      admin_user = "poc-admin"
+      demo_email = "demo@ardotconsulting.com" # Dex signs in by email
     }
   }
 }
 
-# Keycloak's own database: a second Coolify-managed Postgres in the POC's
-# project (Keycloak in production mode needs a real database).
-resource "random_password" "poc_oidc_db" {
-  for_each = local.poc_oidc_conf
-
-  length  = 32
-  special = false # safe inside a URL
-}
-
-resource "coolify_database_postgresql" "poc_oidc" {
-  for_each = local.poc_oidc_conf
-
-  name              = "poc-${each.key}-keycloak-db"
-  project_uuid      = coolify_project.poc[each.key].uuid
-  server_uuid       = local.server_uuid
-  environment_name  = "production"
-  image             = local.postgres_image
-  postgres_user     = "keycloak"
-  postgres_password = random_password.poc_oidc_db[each.key].result
-  postgres_db       = "keycloak"
-  is_public         = false
-  limits_memory     = "256m"
-  instant_deploy    = true
-
-  lifecycle {
-    ignore_changes = [project_uuid, server_uuid]
-  }
-}
-
-# Secrets for Keycloak and the app's OIDC client: generated, never in the repo.
+# Secrets for the app's OIDC client and the demo user: generated, never in the repo.
 resource "random_password" "poc_oidc" {
   for_each = {
     for pair in flatten([
-      for k, v in local.poc_oidc : [for name in ["KC_BOOTSTRAP_ADMIN_PASSWORD", "OIDC_CLIENT_SECRET", "DEMO_USER_PASSWORD"] : { poc = k, name = name }]
+      for k, v in local.poc_oidc : [for name in ["OIDC_CLIENT_SECRET", "DEMO_USER_PASSWORD"] : { poc = k, name = name }]
     ]) : "${pair.poc}/${pair.name}" => pair
   }
 
@@ -704,44 +671,37 @@ resource "random_password" "poc_oidc" {
   special = false
 }
 
-resource "coolify_service" "poc_oidc" {
+resource "coolify_service" "poc_dex" {
   for_each = local.poc_oidc_conf
 
-  name             = "poc-${each.key}-keycloak"
+  name             = "poc-${each.key}-dex"
   project_uuid     = coolify_project.poc[each.key].uuid
   server_uuid      = local.server_uuid
   environment_name = "production"
   instant_deploy   = true
 
   # Connects the service containers to the Coolify network, so the app reaches
-  # Keycloak by hostname and Keycloak reaches the app's callback URL.
+  # Dex by hostname and Dex reaches the app's callback URL.
   connect_to_docker_network = true
 
-  docker_compose_raw = templatefile("${path.module}/keycloak.yml.tftpl", {
-    image = local.keycloak_image
-    realm = each.value.realm
-    realm_json = templatefile("${path.module}/keycloak-realm.json.tftpl", {
-      realm         = each.value.realm
-      display_name  = title(replace(each.key, "-", " "))
-      client_id     = each.value.client_id
-      client_name   = title(replace(each.key, "-", " "))
-      client_secret = random_password.poc_oidc["${each.key}/OIDC_CLIENT_SECRET"].result
-      app_url       = each.value.app_url
-      user_id       = "poc-demo-${each.key}"
-      demo_user     = each.value.demo_user
-      demo_email    = each.value.demo_email
-    })
-    admin_user     = each.value.admin_user
-    admin_password = random_password.poc_oidc["${each.key}/KC_BOOTSTRAP_ADMIN_PASSWORD"].result
-    issuer_url     = each.value.issuer_url
-    db_url         = "jdbc:postgresql://${coolify_database_postgresql.poc_oidc[each.key].uuid}:5432/keycloak"
-    db_user        = "keycloak"
-    db_password    = random_password.poc_oidc_db[each.key].result
+  docker_compose_raw = templatefile("${path.module}/dex.yml.tftpl", {
+    image         = local.dex_image
+    issuer_url    = each.value.issuer_url
+    client_id     = each.value.client_id
+    client_name   = title(replace(each.key, "-", " "))
+    client_secret = random_password.poc_oidc["${each.key}/OIDC_CLIENT_SECRET"].result
+    app_url       = each.value.app_url
+    demo_user     = each.value.demo_user
+    demo_email    = each.value.demo_email
+    # Base64, which Dex also accepts: a raw bcrypt hash is full of `$`, which
+    # compose (and Coolify) would read as variables.
+    demo_hash = base64encode(random_password.poc_oidc["${each.key}/DEMO_USER_PASSWORD"].bcrypt_hash)
+    user_id   = "poc-demo-${each.key}"
   })
 
   urls = [{
-    name = "keycloak"
-    url  = each.value.issuer_url
+    name = "dex"
+    url  = "${each.value.issuer_url}:5556" # the port Dex listens on; served on 443
   }]
 
   # The compose is read back only with a read:sensitive token; like the apps,
@@ -751,8 +711,8 @@ resource "coolify_service" "poc_oidc" {
   }
 }
 
-# The app's OIDC settings, pointing at its Keycloak. Outline reads the endpoint
-# URLs directly (no discovery needed).
+# The app's OIDC settings, pointing at its Dex. Outline reads the endpoint URLs
+# directly (no discovery needed); Dex has no logout endpoint.
 resource "coolify_environment_variable" "poc_oidc_app" {
   for_each = {
     for pair in flatten([
@@ -760,11 +720,10 @@ resource "coolify_environment_variable" "poc_oidc_app" {
         for name, value in {
           OIDC_CLIENT_ID     = v.client_id
           OIDC_CLIENT_SECRET = random_password.poc_oidc["${k}/OIDC_CLIENT_SECRET"].result
-          OIDC_AUTH_URI      = "${v.issuer_url}/realms/${v.realm}/protocol/openid-connect/auth"
-          OIDC_TOKEN_URI     = "${v.issuer_url}/realms/${v.realm}/protocol/openid-connect/token"
-          OIDC_USERINFO_URI  = "${v.issuer_url}/realms/${v.realm}/protocol/openid-connect/userinfo"
-          OIDC_LOGOUT_URI    = "${v.issuer_url}/realms/${v.realm}/protocol/openid-connect/logout"
-          OIDC_DISPLAY_NAME  = "Sign in with Keycloak"
+          OIDC_AUTH_URI      = "${v.issuer_url}/auth"
+          OIDC_TOKEN_URI     = "${v.issuer_url}/token"
+          OIDC_USERINFO_URI  = "${v.issuer_url}/userinfo"
+          OIDC_DISPLAY_NAME  = "Sign in"
           OIDC_SCOPES        = "openid profile email"
         } : { poc = k, name = name, value = value }
       ]
@@ -780,23 +739,21 @@ resource "coolify_environment_variable" "poc_oidc_app" {
   comment          = "Generated by OpenTofu (ardotconsulting/pocs)"
 }
 
-# Sets the demo user's password once Keycloak is up (idempotent).
-resource "terraform_data" "poc_oidc_init" {
+# Coolify saves a changed compose or env var but doesn't redeploy (pocs#80 sat
+# on the old Keycloak command), so deploy Dex and the app when either changes.
+# COOLIFY_TOKEN comes from the environment.
+resource "terraform_data" "poc_oidc_deploy" {
   for_each = local.poc_oidc_conf
 
-  triggers_replace = [coolify_service.poc_oidc[each.key].uuid, random_password.poc_oidc["${each.key}/DEMO_USER_PASSWORD"].result]
+  triggers_replace = [
+    sha256(coolify_service.poc_dex[each.key].docker_compose_raw),
+    sha256(jsonencode([for k, v in coolify_environment_variable.poc_oidc_app : v.value if startswith(k, "${each.key}/")])),
+  ]
 
   provisioner "local-exec" {
-    command = "${path.module}/keycloak-init.sh"
+    command = "curl -sf -m 30 -o /dev/null -X POST -H \"Authorization: Bearer $COOLIFY_TOKEN\" \"$DEPLOY_URL\""
     environment = {
-      ISSUER_URL     = each.value.issuer_url
-      REALM          = each.value.realm
-      ADMIN_USER     = each.value.admin_user
-      ADMIN_PASSWORD = random_password.poc_oidc["${each.key}/KC_BOOTSTRAP_ADMIN_PASSWORD"].result
-      DEMO_USER      = each.value.demo_user
-      DEMO_PASSWORD  = random_password.poc_oidc["${each.key}/DEMO_USER_PASSWORD"].result
+      DEPLOY_URL = "https://coolify.ardotconsulting.com/api/v1/deploy?uuid=${coolify_service.poc_dex[each.key].uuid},${coolify_application.poc[each.key].uuid}"
     }
   }
-
-  depends_on = [coolify_environment_variable.poc_oidc_app]
 }

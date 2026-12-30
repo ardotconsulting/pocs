@@ -108,19 +108,18 @@ Two more things can be added to an entry when Ryan approves them on an issue
 - `redis = true` — a Coolify-managed Redis (`redis:7.4-alpine`, internal only,
   128 MB) next to the app, with `REDIS_URL` set on the app. Outline has no
   Redis-less mode (`server/env.ts`: `REDIS_URL` is `@IsNotEmpty()`).
-- `oidc = "keycloak"` — a [Keycloak](https://www.keycloak.org/) login provider
-  (one container from a compose file, `quay.io/keycloak/keycloak:26.8.4`, with
-  its own managed Postgres) in the POC's project, at
-  `https://auth.<slug>.poc.ardotconsulting.com`. For an app with no login of
-  its own (Outline). OpenTofu writes the app's OIDC settings (`OIDC_*`) on the
-  app, and imports a realm with the app as a client and a demo user `demo` at
-  Keycloak's first start; `keycloak-init.sh` then sets the demo user's password.
-  The passwords (Keycloak's bootstrap admin, the client secret, the demo user)
-  are generated, like `generated_secrets`; read them in Coolify. The realm is
-  left alone once it exists, so redeploys keep the users.
+- `oidc = "dex"` — a [Dex](https://dexidp.io/) login provider (one container
+  from a compose file, `ghcr.io/dexidp/dex:v2.46.1`, no database) in the POC's
+  project, at `https://auth.<slug>.poc.ardotconsulting.com`. For an app with no
+  login of its own (Outline). OpenTofu writes the app's OIDC settings
+  (`OIDC_*`) on the app, and Dex's config holds the app as a client and a demo
+  user who signs in as `demo@ardotconsulting.com`. The client secret and the
+  demo password are generated, like `generated_secrets`; read them in state
+  (`random_password.poc_oidc`). Keycloak was tried first and needed about
+  1.5 GB, more than the lab server had spare (pocs#80).
 
-Both add containers to the lab server (Keycloak about 200 MB of RAM plus its
-Postgres); check there is room before adding an entry that uses them.
+Both add containers to the lab server (Dex about 15 MB of RAM, capped at
+128 MB); check there is room before adding an entry that uses them.
 
 ## Applying (Ryan)
 
