@@ -456,6 +456,11 @@ resource "github_repository_file" "poc_smoke" {
     redis_image = local.redis_image
     oidc        = try(each.value.oidc, null) == "dex"
     data_path   = try(each.value.data_path, "")
+    # Hex-only secrets get the same length in the smoke test as in production
+    # (random_id.poc_secret_hex: 32 bytes = 64 hex chars); everything else
+    # stays at 24 random bytes. Outline's SECRET_KEY must be exactly 64 hex
+    # chars (secret_hex above).
+    secret_hex_bytes = { for k in local.secret_hex : replace(k, "${each.key}/", "") => 32 }
   })
   commit_message      = "🧪 Smoke test (managed by ardotconsulting/pocs)"
   overwrite_on_create = true
