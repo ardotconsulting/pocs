@@ -37,27 +37,6 @@ locals {
       generated_secrets = ["PASSWORD"]
     }
 
-    "ghost" = {
-      description = "Proof of concept for Self-Hosting Ghost: Replace Medium and Substack With Your Own Publishing Platform"
-      port        = "2368"
-      data_path   = "/var/lib/ghost/content" # posts, images and settings survive redeploys
-    }
-
-    "nocodb" = {
-      display_name = "NocoDB"
-      description  = "Proof of concept for Self-Hosting NocoDB: Replace Airtable with Your Own No-Code Database Platform"
-      port         = "8080"
-      data_path    = "/usr/app/data" # bases, tables and admin account survive redeploys
-    }
-
-    "n8n" = {
-      display_name      = "n8n"
-      description       = "Proof of concept for How to Build Your First AI Automation Workflow with n8n"
-      port              = "5678"
-      data_path         = "/home/node/.n8n"      # workflows, credentials and owner account survive redeploys
-      generated_secrets = ["N8N_ENCRYPTION_KEY"] # encrypts stored credentials; OpenTofu generates it
-    }
-
     "roi-calculator" = {
       display_name = "ROI Calculator"
       description  = "Proof of concept for The Real ROI of AI Automation: How to Measure It"
