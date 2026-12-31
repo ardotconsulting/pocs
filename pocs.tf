@@ -625,9 +625,10 @@ resource "coolify_environment_variable" "poc_redis_url" {
 
   application_uuid = coolify_application.poc[each.key].uuid
   key              = "REDIS_URL"
-  # The database's name is its container's hostname on the Coolify network (the
-  # provider: "Also used as the Docker container name and internal DNS hostname").
-  value      = "redis://:${random_password.poc_redis[each.key].result}@${coolify_database_redis.poc[each.key].name}:6379"
+  # The container (and its hostname on the Coolify network) is named after the
+  # uuid, as for Postgres above; the name is only a label (poc-outline#1 saw
+  # ENOTFOUND poc-outline-redis), whatever the provider docs say.
+  value      = "redis://:${random_password.poc_redis[each.key].result}@${coolify_database_redis.poc[each.key].uuid}:6379"
   is_build   = false
   is_runtime = true
   is_literal = true
