@@ -46,7 +46,10 @@ and Coolify gets each certificate itself.
    the connection from `DATABASE_URL` (split it into the app's own settings in
    the `Dockerfile`'s start command if it wants host, user and password
    separately). The smoke check runs a Postgres service with the same URL
-   shape. Postgres only: MySQL, Redis or several containers don't fit.
+   shape. An app that supports neither PostgreSQL nor SQLite (Kimai) can use
+   `database = "mariadb"` instead: a Coolify-managed MariaDB 11.8 with the same
+   `DATABASE_URL` shape (`mysql://…`). Otherwise: MySQL, Redis or several
+   containers don't fit.
 
    Change nothing else in the PR. `main` is protected: Ryan reviews and merges.
    Don't worry about `tofu fmt`: CI fixes the formatting on your branch.
